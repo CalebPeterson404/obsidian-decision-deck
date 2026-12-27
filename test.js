@@ -4,6 +4,7 @@ const assert = require("assert");
 const dom = new JSDOM("<!doctype html><body></body>");
 global.window = dom.window; global.document = dom.window.document;
 window.moment = () => ({ format: () => "2026-12-26" });
+global.requestAnimationFrame = f => setTimeout(f, 0);
 const P = dom.window.HTMLElement.prototype;
 P.createDiv = function (o) { return this.createEl("div", typeof o === "string" ? { cls: o } : o); };
 P.createEl = function (tag, o = {}) {
@@ -99,5 +100,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // legacy "no" counts as archived
   files[0].fm.decision = "no"; v.render();
   assert(/Archive 1/.test([...v.contentEl.querySelectorAll(".dd-tab")].map(b => b.textContent).join()));
+  // mobile floating navbar: view gets padded so the button bar sits above it
+  document.body.classList.add("is-mobile");
+  const nav = document.body.createDiv("mobile-navbar");
+  v.contentEl.getBoundingClientRect = () => ({ top: 0, bottom: 800, height: 800 });
+  nav.getBoundingClientRect = () => ({ top: 720, bottom: 780, height: 60 });
+  assert.strictEqual(v.lift(), 92); assert.strictEqual(v.contentEl.style.paddingBottom, "92px");
+  nav.getBoundingClientRect = () => ({ top: 820, bottom: 880, height: 60 });
+  assert.strictEqual(v.lift(), 0); assert.strictEqual(v.contentEl.style.paddingBottom, "");
+  document.body.classList.remove("is-mobile");
   console.log("ALL PASS", JSON.stringify(files.map(f => f.fm && f.fm.decision)));
 })().catch(e => { console.error("FAIL", e); process.exit(1); });

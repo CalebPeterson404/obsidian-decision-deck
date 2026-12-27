@@ -1,7 +1,7 @@
 {
   "id": "decision-deck",
   "name": "Decision Deck",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "minAppVersion": "1.4.0",
   "description": "Swipe yes/no on choice cards (notes with deck + decision properties).",
   "author": "Caleb Peterson + Hermes",

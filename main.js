@@ -46,6 +46,23 @@ function decks(app) {
   return [...counts.entries()].sort((a, b) => b[1].pending - a[1].pending || a[0].localeCompare(b[0]));
 }
 
+// Obsidian mobile (1.9+) draws a floating toolbar over the bottom of the view.
+// Pad the view so the button bar sits above it. Returns the padding applied (px).
+const NAVBAR_SEL = ".mobile-navbar, .mobile-toolbar";
+function liftAboveNavbar(root) {
+  root.style.paddingBottom = "";
+  if (!document.body.classList.contains("is-mobile")) return 0;
+  const r = root.getBoundingClientRect();
+  let overlap = 0;
+  for (const nav of document.querySelectorAll(NAVBAR_SEL)) {
+    const n = nav.getBoundingClientRect();
+    if (!n.height || n.top >= r.bottom || n.bottom <= r.top) continue;
+    overlap = Math.max(overlap, r.bottom - n.top);
+  }
+  if (overlap > 0) root.style.paddingBottom = `${Math.ceil(overlap) + 12}px`;
+  return overlap > 0 ? Math.ceil(overlap) + 12 : 0;
+}
+
 // Stop Obsidian mobile's sidebar / back-swipe gestures from seeing touches that start inside el.
 function trapTouches(el) {
   const stop = e => { e.stopPropagation(); };
@@ -70,8 +87,12 @@ class DeckView extends ItemView {
 
   async onOpen() {
     this.registerEvent(this.app.metadataCache.on("resolved", () => this.renderSoon()));
+    if (this.registerDomEvent) this.registerDomEvent(window, "resize", () => this.lift());
     this.render();
   }
+
+  lift() { return liftAboveNavbar(this.contentEl); }
+  onResize() { this.lift(); }
 
   renderSoon() {
     if (this.busy) return;
@@ -90,6 +111,7 @@ class DeckView extends ItemView {
     const root = this.contentEl;
     root.empty();
     root.addClass("dd-root");
+    requestAnimationFrame(() => this.lift());
     if (!this.deck) return this.renderPicker(root);
     const all = cardsFor(this.app, this.deck);
     const archived = all.filter(c => isArchived(c.fm.decision));
