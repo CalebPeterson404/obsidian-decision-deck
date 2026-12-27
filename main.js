@@ -7,6 +7,7 @@
  *   card_summary: "..."        one or two lines under it
  *   card_kind: "..."           optional small label (e.g. "Update existing skill")
  *   card_rating: 7             optional score badge (shown as 7/10)
+ *   card_plain: "..."          optional "In plain words" explanation (shown right under the title)
  *   card_note: "..."           optional reviewer note shown on the card
  *   card_order: 1              optional sort key (lower first)
  * Swipe right / ✓ = yes, swipe left / ✕ = archive (kept for later ideas, never deleted),
@@ -159,6 +160,7 @@ class DeckView extends ItemView {
       head.createSpan({ text: String(c.fm.card_title || c.file.basename) });
       if (c.fm.card_rating != null) head.createSpan({ cls: "dd-rate-sm", text: ` ${c.fm.card_rating}/10` });
       if (c.fm.card_kind) txt.createDiv({ cls: "dd-kind", text: String(c.fm.card_kind) });
+      if (c.fm.card_plain) txt.createDiv({ cls: "dd-rowplain", text: String(c.fm.card_plain) });
       if (c.fm.card_note) txt.createDiv({ cls: "dd-rownote", text: String(c.fm.card_note) });
       txt.onclick = () => this.app.workspace.getLeaf("tab").openFile(c.file);
       const btn = row.createEl("button", { text: "Restore", cls: "dd-restore" });
@@ -175,6 +177,11 @@ class DeckView extends ItemView {
       head.createDiv({ cls: "dd-rate " + (r >= 7 ? "dd-rate-hi" : r >= 4 ? "dd-rate-mid" : "dd-rate-lo"), text: `${c.fm.card_rating}/10` });
     }
     el.createDiv({ cls: "dd-title", text: String(c.fm.card_title || c.file.basename) });
+    if (c.fm.card_plain) {
+      const pl = el.createDiv("dd-plain");
+      pl.createDiv({ cls: "dd-plain-label", text: "In plain words" });
+      pl.createDiv({ text: String(c.fm.card_plain) });
+    }
     if (c.fm.card_summary) el.createDiv({ cls: "dd-summary", text: String(c.fm.card_summary) });
     if (c.fm.card_note) {
       const n = el.createDiv("dd-note");

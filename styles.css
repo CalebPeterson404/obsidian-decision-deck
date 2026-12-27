@@ -55,3 +55,7 @@
 .dd-done { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; }
 .dd-done-title { font-size: 1.4em; font-weight: 700; }
 .dd-btn { margin-top: 8px; }
+.dd-plain { font-size: 1.05em; line-height: 1.45; padding: 10px 12px; border-radius: 10px; background: rgba(120,160,255,.12); }
+.dd-plain-label { font-size: var(--font-ui-smaller); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-accent); margin-bottom: 2px; }
+.dd-rowplain { font-size: var(--font-ui-small); margin-top: 2px; }
+.dd-summary { font-size: .9em; color: var(--text-muted); }

@@ -22,7 +22,7 @@ P.setPointerCapture = () => {};
 
 // fake vault
 const files = [
-  { basename: "a", stat: { ctime: 1 }, fm: { deck: "Skill Review", decision: "pending", card_title: "hermes-agent", card_summary: "Add X", card_order: 2, card_rating: 8, card_note: "Worth it" } },
+  { basename: "a", stat: { ctime: 1 }, fm: { deck: "Skill Review", decision: "pending", card_title: "hermes-agent", card_summary: "Add X", card_order: 2, card_rating: 8, card_note: "Worth it", card_plain: "Simple words" } },
   { basename: "b", stat: { ctime: 2 }, fm: { deck: "Skill Review", decision: "pending", card_title: "New: reel-digest", card_order: 1 } },
   { basename: "c", stat: { ctime: 3 }, fm: { deck: "Other", decision: "yes" } },
   { basename: "d", stat: { ctime: 4 }, fm: null },
@@ -91,6 +91,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   files[0].fm.decision = "pending"; v.mode = "swipe"; v.render();
   assert.strictEqual(q(".dd-card:not(.dd-behind) .dd-rate").textContent, "8/10");
   assert(/Worth it/.test(q(".dd-card:not(.dd-behind) .dd-note").textContent));
+  assert(/Simple words/.test(q(".dd-card:not(.dd-behind) .dd-plain").textContent));
   let bubbled = false; v.contentEl.addEventListener("touchmove", () => { bubbled = true; });
   const tm = new dom.window.Event("touchmove", { bubbles: true, cancelable: true });
   q(".dd-card:not(.dd-behind)").dispatchEvent(tm);
