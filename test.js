@@ -13,6 +13,7 @@ P.createEl = function (tag, o = {}) {
   for (const [k, v] of Object.entries(o.attr || {})) e.setAttribute(k, v);
   this.appendChild(e); return e;
 };
+P.createSpan = function (o) { return this.createEl("span", o); };
 P.empty = function () { this.innerHTML = ""; };
 P.addClass = function (c) { this.classList.add(c); };
 P.removeClass = function (c) { this.classList.remove(c); };
@@ -21,7 +22,7 @@ P.setPointerCapture = () => {};
 
 // fake vault
 const files = [
-  { basename: "a", stat: { ctime: 1 }, fm: { deck: "Skill Review", decision: "pending", card_title: "hermes-agent", card_summary: "Add X", card_order: 2 } },
+  { basename: "a", stat: { ctime: 1 }, fm: { deck: "Skill Review", decision: "pending", card_title: "hermes-agent", card_summary: "Add X", card_order: 2, card_rating: 8, card_note: "Worth it" } },
   { basename: "b", stat: { ctime: 2 }, fm: { deck: "Skill Review", decision: "pending", card_title: "New: reel-digest", card_order: 1 } },
   { basename: "c", stat: { ctime: 3 }, fm: { deck: "Other", decision: "yes" } },
   { basename: "d", stat: { ctime: 4 }, fm: null },
@@ -76,6 +77,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   q(".dd-undo").onclick(); await sleep(250);
   assert.strictEqual(files[0].fm.decision, "pending"); assert.strictEqual(files[0].fm.decided, undefined);
   q(".dd-x").onclick(); await sleep(300);
-  assert.strictEqual(files[0].fm.decision, "no");
+  assert.strictEqual(files[0].fm.decision, "archived");
+  // archive tab lists it, restore brings it back
+  [...v.contentEl.querySelectorAll(".dd-tab")].find(b => b.textContent.startsWith("Archive")).onclick();
+  assert(/hermes-agent/.test(q(".dd-list").textContent) && /8\/10/.test(q(".dd-list").textContent) && /Worth it/.test(q(".dd-list").textContent));
+  q(".dd-restore").onclick(); await sleep(250);
+  assert.strictEqual(files[0].fm.decision, "pending");
+  // back (undo) undoes the restore; history survives leaving the deck
+  q(".dd-link").onclick(); q(".dd-deckrow").onclick();
+  q(".dd-undo").onclick(); await sleep(250);
+  assert.strictEqual(files[0].fm.decision, "archived");
+  // rating + note render on the card, touch on stage does not bubble
+  files[0].fm.decision = "pending"; v.mode = "swipe"; v.render();
+  assert.strictEqual(q(".dd-card:not(.dd-behind) .dd-rate").textContent, "8/10");
+  assert(/Worth it/.test(q(".dd-card:not(.dd-behind) .dd-note").textContent));
+  let bubbled = false; v.contentEl.addEventListener("touchmove", () => { bubbled = true; });
+  const tm = new dom.window.Event("touchmove", { bubbles: true, cancelable: true });
+  q(".dd-card:not(.dd-behind)").dispatchEvent(tm);
+  assert(!bubbled && tm.defaultPrevented, "touchmove trapped");
+  // legacy "no" counts as archived
+  files[0].fm.decision = "no"; v.render();
+  assert(/Archive 1/.test([...v.contentEl.querySelectorAll(".dd-tab")].map(b => b.textContent).join()));
   console.log("ALL PASS", JSON.stringify(files.map(f => f.fm && f.fm.decision)));
 })().catch(e => { console.error("FAIL", e); process.exit(1); });

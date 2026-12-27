@@ -1,35 +1,57 @@
-.dd-root { display: flex; flex-direction: column; height: 100%; padding: 12px; user-select: none; }
-.dd-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.dd-root { display: flex; flex-direction: column; height: 100%; padding: 10px; user-select: none; overscroll-behavior: contain; }
+.dd-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
 .dd-link { background: none; box-shadow: none; padding: 4px 0; color: var(--text-accent); }
+.dd-tabs { display: flex; gap: 6px; }
+.dd-tab { padding: 4px 10px; border-radius: 14px; font-size: var(--font-ui-small); }
+.dd-tab-on { background: var(--interactive-accent); color: var(--text-on-accent); }
 .dd-count, .dd-muted { color: var(--text-muted); font-size: var(--font-ui-small); }
-.dd-stage { position: relative; flex: 1; min-height: 320px; }
+.dd-hint { margin: 4px 0 10px; }
+.dd-stage { position: relative; flex: 1; min-height: 300px; touch-action: none; overflow: hidden; }
 .dd-card {
-  position: absolute; inset: 0; margin: auto; max-width: 420px; height: 92%;
-  display: flex; flex-direction: column; justify-content: center; gap: 14px;
-  padding: 28px 22px; border-radius: 18px; background: var(--background-secondary);
+  position: absolute; inset: 0; margin: auto; max-width: 440px; width: 92%; height: 94%;
+  display: flex; flex-direction: column; justify-content: center; gap: 12px;
+  padding: 24px 20px; border-radius: 18px; background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border); box-shadow: 0 6px 24px rgba(0,0,0,.18);
   touch-action: none; cursor: grab; transition: transform .2s ease; overflow: hidden;
 }
 .dd-card.dd-dragging { transition: none; cursor: grabbing; }
 .dd-card.dd-fly { transition: transform .22s ease-in, opacity .22s; opacity: 0; }
-.dd-behind { transform: scale(.95) translateY(10px); opacity: .55; pointer-events: none; }
+.dd-behind { transform: scale(.95) translateY(10px); opacity: .5; pointer-events: none; }
+.dd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .dd-kind { font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: .06em; color: var(--text-accent); }
-.dd-title { font-size: 1.6em; font-weight: 700; line-height: 1.2; word-break: break-word; }
-.dd-summary { white-space: pre-line; font-size: 1.05em; color: var(--text-normal); line-height: 1.45; }
-.dd-stamp { position: absolute; top: 18px; padding: 4px 12px; border: 3px solid; border-radius: 8px;
-  font-weight: 800; font-size: 1.3em; opacity: 0; transition: opacity .1s; }
-.dd-yes { left: 18px; color: var(--color-green); transform: rotate(-12deg); }
-.dd-no { right: 18px; color: var(--color-red); transform: rotate(12deg); }
+.dd-rate { font-weight: 800; padding: 2px 10px; border-radius: 10px; font-size: var(--font-ui-small); }
+.dd-rate-hi { background: rgba(80,200,120,.2); color: var(--color-green); }
+.dd-rate-mid { background: rgba(230,180,60,.2); color: var(--color-yellow); }
+.dd-rate-lo { background: rgba(230,80,80,.2); color: var(--color-red); }
+.dd-rate-sm { color: var(--text-muted); font-size: var(--font-ui-small); }
+.dd-title { font-size: 1.5em; font-weight: 700; line-height: 1.2; word-break: break-word; }
+.dd-summary { white-space: pre-line; font-size: 1em; color: var(--text-normal); line-height: 1.45; }
+.dd-note { font-size: .95em; line-height: 1.4; padding: 10px 12px; border-radius: 10px;
+  background: var(--background-primary); border-left: 3px solid var(--interactive-accent); }
+.dd-note-label { font-weight: 700; color: var(--text-accent); }
+.dd-stamp { position: absolute; top: 16px; padding: 4px 12px; border: 3px solid; border-radius: 8px;
+  font-weight: 800; font-size: 1.2em; opacity: 0; transition: opacity .1s; }
+.dd-yes { left: 16px; color: var(--color-green); transform: rotate(-12deg); }
+.dd-no { right: 16px; color: var(--color-orange); transform: rotate(12deg); }
 .dd-show-yes .dd-yes, .dd-show-no .dd-no { opacity: 1; }
-.dd-bar { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 14px 0 6px; }
-.dd-round { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 0; }
-.dd-round svg { width: 24px; height: 24px; }
-.dd-x { color: var(--color-red); } .dd-check { color: var(--color-green); }
-.dd-info { color: var(--text-accent); } .dd-later, .dd-undo { width: 40px; height: 40px; color: var(--text-muted); }
+.dd-bar { display: flex; justify-content: center; align-items: flex-start; gap: 8px; padding: 10px 0 4px; flex-wrap: wrap; touch-action: manipulation; }
+.dd-round { width: 58px; height: 58px; border-radius: 16px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 0; gap: 2px; }
+.dd-glyph { font-size: 22px; line-height: 1; }
+.dd-label { font-size: 10px; color: var(--text-muted); }
+.dd-x .dd-glyph { color: var(--color-orange); } .dd-check .dd-glyph { color: var(--color-green); }
+.dd-info .dd-glyph { color: var(--text-accent); } .dd-undo .dd-glyph, .dd-later .dd-glyph { color: var(--text-muted); }
+.dd-round:disabled { opacity: .35; }
 .dd-deckrow { display: flex; justify-content: space-between; align-items: center; padding: 14px;
   margin-bottom: 8px; border-radius: 12px; background: var(--background-secondary); cursor: pointer; }
 .dd-deckname { font-weight: 600; }
 .dd-badge { background: var(--interactive-accent); color: var(--text-on-accent); border-radius: 10px; padding: 2px 10px; font-size: var(--font-ui-small); }
+.dd-list { overflow-y: auto; flex: 1; }
+.dd-row { display: flex; gap: 10px; align-items: center; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; background: var(--background-secondary); }
+.dd-rowtext { flex: 1; cursor: pointer; min-width: 0; }
+.dd-rowtitle { font-weight: 600; word-break: break-word; }
+.dd-rownote { font-size: var(--font-ui-small); color: var(--text-muted); margin-top: 2px; }
+.dd-restore { flex-shrink: 0; }
 .dd-done { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; }
 .dd-done-title { font-size: 1.4em; font-weight: 700; }
 .dd-btn { margin-top: 8px; }

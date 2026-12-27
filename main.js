@@ -2,18 +2,22 @@
  *
  * A card is any note whose frontmatter has:
  *   deck: "<deck name>"        which deck it belongs to
- *   decision: pending          pending | yes | no | later  (the plugin writes this)
+ *   decision: pending          pending | yes | archived | later  (the plugin writes this; legacy "no" = archived)
  *   card_title: "..."          big text on the card (falls back to the file name)
  *   card_summary: "..."        one or two lines under it
  *   card_kind: "..."           optional small label (e.g. "Update existing skill")
+ *   card_rating: 7             optional score badge (shown as 7/10)
+ *   card_note: "..."           optional reviewer note shown on the card
  *   card_order: 1              optional sort key (lower first)
- * Swipe right / ✓ = yes, swipe left / ✕ = no, ↓ / "Later" = later, ⓘ = open the note.
+ * Swipe right / ✓ = yes, swipe left / ✕ = archive (kept for later ideas, never deleted),
+ * ↓ = later, ⓘ = open the note, ↶ Back = undo the last swipe.
  * Plain JS, no build step. Works on desktop and mobile.
  */
-const { Plugin, ItemView, Notice, setIcon } = require("obsidian");
+const { Plugin, ItemView, Notice } = require("obsidian");
 
 const VIEW_TYPE = "decision-deck-view";
-const SWIPE_PX = 90;
+const SWIPE_PX = 80;
+const isArchived = d => d === "archived" || d === "no";
 
 function cardsFor(app, deck) {
   const out = [];
@@ -32,12 +36,22 @@ function decks(app) {
   const counts = new Map();
   for (const c of cardsFor(app, null)) {
     const d = String(c.fm.deck);
-    const e = counts.get(d) || { pending: 0, total: 0 };
+    const e = counts.get(d) || { pending: 0, total: 0, archived: 0 };
     e.total++;
     if (!c.fm.decision || c.fm.decision === "pending") e.pending++;
+    if (isArchived(c.fm.decision)) e.archived++;
     counts.set(d, e);
   }
   return [...counts.entries()].sort((a, b) => b[1].pending - a[1].pending || a[0].localeCompare(b[0]));
+}
+
+// Stop Obsidian mobile's sidebar / back-swipe gestures from seeing touches that start inside el.
+function trapTouches(el) {
+  const stop = e => { e.stopPropagation(); };
+  const stopMove = e => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); };
+  el.addEventListener("touchstart", stop, { passive: true });
+  el.addEventListener("touchmove", stopMove, { passive: false });
+  el.addEventListener("touchend", stop, { passive: true });
 }
 
 class DeckView extends ItemView {
@@ -45,9 +59,10 @@ class DeckView extends ItemView {
     super(leaf);
     this.plugin = plugin;
     this.deck = null;
-    this.history = [];          // [{file, prev}] for undo
+    this.mode = "swipe";        // swipe | archive | yes
     this.includeLater = false;
   }
+  get history() { return this.plugin.history; }   // survives leaving the deck / reopening the view
   getViewType() { return VIEW_TYPE; }
   getDisplayText() { return this.deck ? `Deck: ${this.deck}` : "Decision Deck"; }
   getIcon() { return "layers"; }
@@ -75,22 +90,36 @@ class DeckView extends ItemView {
     root.empty();
     root.addClass("dd-root");
     if (!this.deck) return this.renderPicker(root);
+    const all = cardsFor(this.app, this.deck);
+    const archived = all.filter(c => isArchived(c.fm.decision));
+    const yes = all.filter(c => c.fm.decision === "yes");
 
     const top = root.createDiv("dd-top");
     const back = top.createEl("button", { text: "‹ Decks", cls: "dd-link" });
-    back.onclick = () => { this.deck = null; this.history = []; this.render(); };
-    const cards = this.pending();
-    const all = cardsFor(this.app, this.deck);
-    top.createDiv({ cls: "dd-count", text: `${all.length - cards.length}/${all.length} decided` });
+    back.onclick = () => { this.deck = null; this.mode = "swipe"; this.render(); };
+    const tabs = top.createDiv("dd-tabs");
+    const tab = (label, mode) => {
+      const b = tabs.createEl("button", { text: label, cls: "dd-tab" + (this.mode === mode ? " dd-tab-on" : "") });
+      b.onclick = () => { this.mode = mode; this.render(); };
+    };
+    tab("Swipe", "swipe");
+    tab(`✓ ${yes.length}`, "yes");
+    tab(`Archive ${archived.length}`, "archive");
 
+    if (this.mode === "archive") return this.renderList(root, archived, "Archive",
+      "Swiped left. Kept here for future ideas — nothing is deleted.");
+    if (this.mode === "yes") return this.renderList(root, yes, "Approved",
+      "Swiped right. Ask the Mechanic to apply these.");
+
+    const cards = this.pending();
+    root.createDiv({ cls: "dd-count", text: `${all.length - cards.length}/${all.length} decided` });
     const stage = root.createDiv("dd-stage");
+    trapTouches(stage);
     if (!cards.length) {
       const done = stage.createDiv("dd-done");
       done.createDiv({ text: "🎉 Deck finished", cls: "dd-done-title" });
-      const yes = all.filter(c => c.fm.decision === "yes").length;
-      const no = all.filter(c => c.fm.decision === "no").length;
       const later = all.filter(c => c.fm.decision === "later").length;
-      done.createDiv({ text: `✓ ${yes}   ✕ ${no}   ↓ ${later}` });
+      done.createDiv({ text: `✓ ${yes.length}   Archive ${archived.length}   ↓ ${later}` });
       if (later) {
         const b = done.createEl("button", { text: `Review ${later} saved for later`, cls: "dd-btn" });
         b.onclick = () => { this.includeLater = true; this.render(); };
@@ -98,7 +127,6 @@ class DeckView extends ItemView {
       this.renderBar(root, null);
       return;
     }
-    // next card peeking behind
     if (cards[1]) this.renderCard(stage, cards[1], true);
     const card = this.renderCard(stage, cards[0], false);
     this.attachSwipe(card, cards[0]);
@@ -116,40 +144,71 @@ class DeckView extends ItemView {
       const row = root.createDiv("dd-deckrow");
       row.createDiv({ cls: "dd-deckname", text: name });
       row.createDiv({ cls: c.pending ? "dd-badge" : "dd-muted", text: c.pending ? `${c.pending} to decide` : "done" });
-      row.onclick = () => { this.deck = name; this.includeLater = false; this.history = []; this.render(); };
+      row.onclick = () => { this.deck = name; this.mode = "swipe"; this.includeLater = false; this.render(); };
+    }
+  }
+
+  renderList(root, cards, title, hint) {
+    root.createDiv({ cls: "dd-muted dd-hint", text: hint });
+    const list = root.createDiv("dd-list");
+    if (!cards.length) list.createDiv({ cls: "dd-muted", text: `${title} is empty.` });
+    for (const c of cards) {
+      const row = list.createDiv("dd-row");
+      const txt = row.createDiv("dd-rowtext");
+      const head = txt.createDiv("dd-rowtitle");
+      head.createSpan({ text: String(c.fm.card_title || c.file.basename) });
+      if (c.fm.card_rating != null) head.createSpan({ cls: "dd-rate-sm", text: ` ${c.fm.card_rating}/10` });
+      if (c.fm.card_kind) txt.createDiv({ cls: "dd-kind", text: String(c.fm.card_kind) });
+      if (c.fm.card_note) txt.createDiv({ cls: "dd-rownote", text: String(c.fm.card_note) });
+      txt.onclick = () => this.app.workspace.getLeaf("tab").openFile(c.file);
+      const btn = row.createEl("button", { text: "Restore", cls: "dd-restore" });
+      btn.onclick = () => this.setDecision(c, "pending");
     }
   }
 
   renderCard(stage, c, behind) {
     const el = stage.createDiv(behind ? "dd-card dd-behind" : "dd-card");
-    if (c.fm.card_kind) el.createDiv({ cls: "dd-kind", text: String(c.fm.card_kind) });
+    const head = el.createDiv("dd-head");
+    if (c.fm.card_kind) head.createDiv({ cls: "dd-kind", text: String(c.fm.card_kind) });
+    if (c.fm.card_rating != null) {
+      const r = Number(c.fm.card_rating);
+      head.createDiv({ cls: "dd-rate " + (r >= 7 ? "dd-rate-hi" : r >= 4 ? "dd-rate-mid" : "dd-rate-lo"), text: `${c.fm.card_rating}/10` });
+    }
     el.createDiv({ cls: "dd-title", text: String(c.fm.card_title || c.file.basename) });
     if (c.fm.card_summary) el.createDiv({ cls: "dd-summary", text: String(c.fm.card_summary) });
+    if (c.fm.card_note) {
+      const n = el.createDiv("dd-note");
+      n.createSpan({ cls: "dd-note-label", text: "Mechanic: " });
+      n.createSpan({ text: String(c.fm.card_note) });
+    }
     if (c.fm.decision === "later") el.createDiv({ cls: "dd-muted", text: "saved for later" });
     el.createDiv({ cls: "dd-stamp dd-yes", text: "YES" });
-    el.createDiv({ cls: "dd-stamp dd-no", text: "NO" });
+    el.createDiv({ cls: "dd-stamp dd-no", text: "ARCHIVE" });
     return el;
   }
 
   renderBar(root, c) {
     const bar = root.createDiv("dd-bar");
-    const mk = (icon, label, cls, fn, disabled) => {
+    trapTouches(bar);
+    const mk = (glyph, label, cls, fn, disabled) => {
       const b = bar.createEl("button", { cls: `dd-round ${cls}`, attr: { "aria-label": label } });
-      setIcon(b, icon);
+      b.createSpan({ cls: "dd-glyph", text: glyph });
+      b.createSpan({ cls: "dd-label", text: label });
       if (disabled) b.disabled = true; else b.onclick = fn;
     };
-    mk("undo-2", "Undo", "dd-undo", () => this.undo(), !this.history.length);
-    mk("x", "No", "dd-x", () => this.decide(c, "no", -1), !c);
-    mk("info", "More info", "dd-info", () => c && this.app.workspace.getLeaf("tab").openFile(c.file), !c);
-    mk("arrow-down", "Later", "dd-later", () => this.decide(c, "later", 0), !c);
-    mk("check", "Yes", "dd-check", () => this.decide(c, "yes", 1), !c);
+    mk("↶", "Back", "dd-undo", () => this.undo(), !this.history.length);
+    mk("✕", "Archive", "dd-x", () => this.decide(c, "archived", -1), !c);
+    mk("ⓘ", "Info", "dd-info", () => c && this.app.workspace.getLeaf("tab").openFile(c.file), !c);
+    mk("↓", "Later", "dd-later", () => this.decide(c, "later", 0), !c);
+    mk("✓", "Yes", "dd-check", () => this.decide(c, "yes", 1), !c);
   }
 
   attachSwipe(el, c) {
     let x0 = null, y0 = 0, dx = 0, id = null;
     el.addEventListener("pointerdown", e => {
       x0 = e.clientX; y0 = e.clientY; dx = 0; id = e.pointerId;
-      el.setPointerCapture(id); el.addClass("dd-dragging");
+      try { el.setPointerCapture(id); } catch (_) {}
+      el.addClass("dd-dragging");
     });
     el.addEventListener("pointermove", e => {
       if (x0 === null || e.pointerId !== id) return;
@@ -163,12 +222,23 @@ class DeckView extends ItemView {
       if (x0 === null || e.pointerId !== id) return;
       x0 = null; el.removeClass("dd-dragging");
       if (dx > SWIPE_PX) this.decide(c, "yes", 1, el);
-      else if (dx < -SWIPE_PX) this.decide(c, "no", -1, el);
+      else if (dx < -SWIPE_PX) this.decide(c, "archived", -1, el);
       else { el.style.transform = ""; el.removeClass("dd-show-yes"); el.removeClass("dd-show-no"); }
     };
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
     el.addEventListener("dblclick", () => this.app.workspace.getLeaf("tab").openFile(c.file));
+  }
+
+  async setDecision(c, value) {
+    const prev = c.fm.decision || "pending";
+    await this.app.fileManager.processFrontMatter(c.file, fm => {
+      fm.decision = value;
+      if (value === "pending") delete fm.decided; else fm.decided = window.moment().format("YYYY-MM-DD");
+    });
+    this.history.push({ file: c.file, prev });
+    if (this.history.length > 50) this.history.shift();
+    setTimeout(() => this.render(), 150);
   }
 
   async decide(c, value, dir, el) {
@@ -186,6 +256,7 @@ class DeckView extends ItemView {
         fm.decided = window.moment().format("YYYY-MM-DD");
       });
       this.history.push({ file: c.file, prev });
+      if (this.history.length > 50) this.history.shift();
       await new Promise(r => setTimeout(r, 220));
     } catch (e) {
       new Notice("Decision Deck: couldn't save — " + e.message);
@@ -200,14 +271,16 @@ class DeckView extends ItemView {
     if (!h) return;
     await this.app.fileManager.processFrontMatter(h.file, fm => {
       fm.decision = h.prev;
-      delete fm.decided;
+      if (h.prev === "pending") delete fm.decided;
     });
+    new Notice("Undid last swipe");
     setTimeout(() => this.render(), 150);
   }
 }
 
 module.exports = class DecisionDeckPlugin extends Plugin {
   async onload() {
+    this.history = [];
     this.registerView(VIEW_TYPE, leaf => new DeckView(leaf, this));
     this.addRibbonIcon("layers", "Decision Deck", () => this.open());
     this.addCommand({ id: "open", name: "Open decks", callback: () => this.open() });
