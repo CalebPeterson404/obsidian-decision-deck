@@ -9,11 +9,22 @@
 .dd-stage { position: relative; flex: 1; min-height: 300px; touch-action: none; overflow: hidden; }
 .dd-card {
   position: absolute; inset: 0; margin: auto; max-width: 440px; width: 92%; height: 94%;
-  display: flex; flex-direction: column; justify-content: center; gap: 12px;
-  padding: 24px 20px; border-radius: 18px; background: var(--background-secondary);
+  display: flex; flex-direction: column; box-sizing: border-box;
+  padding: 18px 20px; border-radius: 18px; background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border); box-shadow: 0 6px 24px rgba(0,0,0,.18);
-  touch-action: none; cursor: grab; transition: transform .2s ease; overflow: hidden;
+  touch-action: pan-y; cursor: grab; transition: transform .2s ease; overflow: hidden;
 }
+/* content centers when short, starts at the top and scrolls when long */
+.dd-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 12px; touch-action: pan-y; }
+.dd-body > :first-child { margin-top: auto; }
+.dd-body > :last-child { margin-bottom: auto; }
+.dd-card.dd-overflow::after { content: "\2193  scroll for more"; position: absolute; left: 1px; right: 1px; bottom: 1px;
+  padding: 26px 0 8px; text-align: center; font-size: var(--font-ui-smaller); color: var(--text-muted);
+  background: linear-gradient(transparent, var(--background-secondary) 60%); border-radius: 0 0 18px 18px;
+  pointer-events: none; transition: opacity .15s; }
+.dd-card.dd-overflow.dd-at-end::after { opacity: 0; }
+.dd-card.dd-overflow .dd-body > :last-child { padding-bottom: 28px; }
 .dd-card.dd-dragging { transition: none; cursor: grabbing; }
 .dd-card.dd-fly { transition: transform .22s ease-in, opacity .22s; opacity: 0; }
 .dd-behind { transform: scale(.95) translateY(10px); opacity: .5; pointer-events: none; }

@@ -69,13 +69,45 @@ function liftAboveNavbar(root) {
   return pad;
 }
 
+// Long cards: shrink the text a little (down to 80%), then let the body scroll with a fade hint.
+function fitCard(card) {
+  const body = card.querySelector(".dd-body");
+  if (!body || !body.clientHeight) return 1;
+  let size = 1;
+  body.style.fontSize = "";
+  while (body.scrollHeight > body.clientHeight + 1 && size > 0.81) {
+    size = Math.round((size - 0.05) * 100) / 100;
+    body.style.fontSize = `${size}em`;
+  }
+  const over = body.scrollHeight > body.clientHeight + 1;
+  card.toggleClass("dd-overflow", over);
+  const atEnd = () => card.toggleClass("dd-at-end", body.scrollTop + body.clientHeight >= body.scrollHeight - 4);
+  body.addEventListener("scroll", atEnd, { passive: true }); atEnd();
+  return size;
+}
+
 // Stop Obsidian mobile's sidebar / back-swipe gestures from seeing touches that start inside el.
+// Vertical drags inside a card body that has more text than fits are left alone so it can scroll.
 function trapTouches(el) {
-  const stop = e => { e.stopPropagation(); };
-  const stopMove = e => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); };
-  el.addEventListener("touchstart", stop, { passive: true });
-  el.addEventListener("touchmove", stopMove, { passive: false });
-  el.addEventListener("touchend", stop, { passive: true });
+  let x0 = 0, y0 = 0, scroller = null, mode = null;
+  el.addEventListener("touchstart", e => {
+    e.stopPropagation();
+    const t = e.touches && e.touches[0];
+    x0 = t ? t.clientX : 0; y0 = t ? t.clientY : 0; mode = null;
+    const b = e.target.closest ? e.target.closest(".dd-body") : null;
+    scroller = b && b.scrollHeight > b.clientHeight + 1 ? b : null;
+  }, { passive: true });
+  el.addEventListener("touchmove", e => {
+    e.stopPropagation();
+    const t = e.touches && e.touches[0];
+    if (scroller && t && mode === null) {
+      const dx = Math.abs(t.clientX - x0), dy = Math.abs(t.clientY - y0);
+      if (dx + dy > 6) mode = dy > dx ? "scroll" : "swipe";
+    }
+    if (mode === "scroll") return;
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  el.addEventListener("touchend", e => { e.stopPropagation(); }, { passive: true });
 }
 
 class DeckView extends ItemView {
@@ -200,7 +232,8 @@ class DeckView extends ItemView {
   }
 
   renderCard(stage, c, behind) {
-    const el = stage.createDiv(behind ? "dd-card dd-behind" : "dd-card");
+    const card = stage.createDiv(behind ? "dd-card dd-behind" : "dd-card");
+    const el = card.createDiv("dd-body");   // scrolls when the text is too long for the card
     const head = el.createDiv("dd-head");
     if (c.fm.card_kind) head.createDiv({ cls: "dd-kind", text: String(c.fm.card_kind) });
     if (c.fm.card_rating != null) {
@@ -220,9 +253,10 @@ class DeckView extends ItemView {
       n.createSpan({ text: String(c.fm.card_note) });
     }
     if (c.fm.decision === "later") el.createDiv({ cls: "dd-muted", text: "saved for later" });
-    el.createDiv({ cls: "dd-stamp dd-yes", text: "YES" });
-    el.createDiv({ cls: "dd-stamp dd-no", text: "ARCHIVE" });
-    return el;
+    card.createDiv({ cls: "dd-stamp dd-yes", text: "YES" });
+    card.createDiv({ cls: "dd-stamp dd-no", text: "ARCHIVE" });
+    if (!behind) requestAnimationFrame(() => fitCard(card));
+    return card;
   }
 
   renderBar(root, c) {
@@ -336,3 +370,4 @@ module.exports = class DecisionDeckPlugin extends Plugin {
 // exported for tests
 module.exports.cardsFor = cardsFor;
 module.exports.decks = decks;
+module.exports.fitCard = fitCard;

@@ -97,6 +97,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const tm = new dom.window.Event("touchmove", { bubbles: true, cancelable: true });
   q(".dd-card:not(.dd-behind)").dispatchEvent(tm);
   assert(!bubbled && tm.defaultPrevented, "touchmove trapped");
+  // long card: text shrinks to 80%, then the body scrolls; vertical drags scroll, sideways drags still swipe
+  const cardEl = q(".dd-card:not(.dd-behind)"), body = cardEl.querySelector(".dd-body");
+  assert(body && body.querySelector(".dd-title"), "card content lives in .dd-body");
+  Object.defineProperty(body, "clientHeight", { configurable: true, get: () => 400 });
+  Object.defineProperty(body, "scrollHeight", { configurable: true, get: () => 400 * 1.6 * (parseFloat(body.style.fontSize) || 1) });
+  assert.strictEqual(mod.fitCard(cardEl), 0.8); assert(cardEl.classList.contains("dd-overflow"));
+  const touch = (type, x, y, target) => { const e = new dom.window.Event(type, { bubbles: true, cancelable: true });
+    e.touches = [{ clientX: x, clientY: y }]; target.dispatchEvent(e); return e; };
+  const title = body.querySelector(".dd-title");
+  touch("touchstart", 100, 100, title);
+  assert(!touch("touchmove", 102, 140, title).defaultPrevented, "vertical drag scrolls long card");
+  touch("touchstart", 100, 100, title);
+  assert(touch("touchmove", 140, 102, title).defaultPrevented, "sideways drag still swipes");
+  Object.defineProperty(body, "scrollHeight", { configurable: true, get: () => 300 });
+  assert.strictEqual(mod.fitCard(cardEl), 1); assert(!cardEl.classList.contains("dd-overflow"), "short card unchanged");
+  touch("touchstart", 100, 100, title);
+  assert(touch("touchmove", 102, 140, title).defaultPrevented, "short card: vertical drag trapped");
   // legacy "no" counts as archived
   files[0].fm.decision = "no"; v.render();
   assert(/Archive 1/.test([...v.contentEl.querySelectorAll(".dd-tab")].map(b => b.textContent).join()));
