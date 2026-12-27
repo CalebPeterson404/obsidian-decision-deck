@@ -33,7 +33,7 @@ const app = {
   vault: { getMarkdownFiles: () => files },
   metadataCache: { getFileCache: f => ({ frontmatter: f.fm }), on: () => ({}) },
   fileManager: { processFrontMatter: async (f, fn) => fn(f.fm) },
-  workspace: { getLeaf: () => ({ openFile: f => opened.push(f.basename) }) },
+  workspace: { on: () => ({}), getLeaf: () => ({ openFile: f => opened.push(f.basename) }) },
 };
 class ItemView { constructor(leaf) { this.leaf = leaf; this.app = app; this.contentEl = document.createElement("div"); document.body.appendChild(this.contentEl); } registerEvent() {} }
 const origLoad = Module._load;
@@ -108,6 +108,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert.strictEqual(v.lift(), 92); assert.strictEqual(v.contentEl.style.paddingBottom, "92px");
   nav.getBoundingClientRect = () => ({ top: 820, bottom: 880, height: 60 });
   assert.strictEqual(v.lift(), 0); assert.strictEqual(v.contentEl.style.paddingBottom, "");
+  // phone where the toolbar can't be found: fixed fallback padding
+  nav.remove(); document.body.classList.add("is-phone");
+  assert.strictEqual(v.lift(), 100); assert.strictEqual(v.contentEl.style.paddingBottom, "100px");
+  document.body.classList.remove("is-phone");
   document.body.classList.remove("is-mobile");
   console.log("ALL PASS", JSON.stringify(files.map(f => f.fm && f.fm.decision)));
 })().catch(e => { console.error("FAIL", e); process.exit(1); });
